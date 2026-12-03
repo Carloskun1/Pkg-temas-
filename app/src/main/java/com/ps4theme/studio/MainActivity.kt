@@ -13,6 +13,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.net.Uri
@@ -60,7 +61,7 @@ import com.ps4theme.studio.audio.Mp3ToVagpConverter
 import com.ps4theme.studio.audio.NativeVagEngine
 
 /**
- * PS4 Theme Studio Mobile 1.01 static theme editor.
+ * PS4 Theme Editor 1.02: editor de temas estáticos con identidad DCM.
  * Preserves the 0.2.6 XMB preview and migrates projects into Download/Theme Studio Files/theme files.
  * Imports prepared ATRAC9/VAG assets and restores the native KVAG-to-ATRAC9 converter.
  * The native audio converter handles KVAG/IMA SSI music sources. The package engine also exports a structurally/digest-verified debug fPKG candidate; this is not a Sony retail-signed package or an installation guarantee.
@@ -112,16 +113,82 @@ class MainActivity : Activity() {
         val stroke: Int,
         val accent: Int,
         val text: Int,
-        val muted: Int
+        val muted: Int,
+        val neon: Int = 0,
+        val secondary: Int = 0
     )
 
     private val palettes = listOf(
+        // DCM · Futuristic Digital Identity: fondo espacial, púrpura protagonista y azul eléctrico secundario.
+        AppPalette("dcm", "DCM", 0xFF090A12.toInt(), 0xFF171725.toInt(), 0xFF3B2B63.toInt(), 0xFF7C3AED.toInt(), 0xFFF4F4F5.toInt(), 0xFF9C9CB0.toInt(), 0xFFA855F7.toInt(), 0xFF2563EB.toInt()),
         AppPalette("ocean", "Océano", 0xFF080916.toInt(), 0xFF151A30.toInt(), 0xFF303A5D.toInt(), 0xFF58D6FF.toInt(), 0xFFF3F6FF.toInt(), 0xFF9AA8C7.toInt()),
         AppPalette("violet", "Violeta", 0xFF10091B.toInt(), 0xFF21152F.toInt(), 0xFF48315F.toInt(), 0xFFC69BFF.toInt(), 0xFFFFF7FF.toInt(), 0xFFC0AECF.toInt()),
         AppPalette("emerald", "Esmeralda", 0xFF071610.toInt(), 0xFF10251C.toInt(), 0xFF28513B.toInt(), 0xFF65E6A2.toInt(), 0xFFF0FFF6.toInt(), 0xFFA2CDB4.toInt()),
         AppPalette("crimson", "Carmesí", 0xFF19090E.toInt(), 0xFF2A141C.toInt(), 0xFF5A2A3A.toInt(), 0xFFFF829F.toInt(), 0xFFFFF3F6.toInt(), 0xFFD4AAB7.toInt()),
         AppPalette("amber", "Ámbar", 0xFF171107.toInt(), 0xFF29200F.toInt(), 0xFF59451F.toInt(), 0xFFFFC857.toInt(), 0xFFFFF9EA.toInt(), 0xFFD0BC91.toInt())
     )
+
+    private fun AppPalette.neonColor(): Int = if (neon != 0) neon else accent
+    private fun AppPalette.secondaryColor(): Int = if (secondary != 0) secondary else accent
+    private fun isDcm(): Boolean = palette().key == "dcm"
+
+    private fun tinted(color: Int, percent: Int): Int =
+        Color.argb((Color.alpha(color) * percent / 100).coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+
+    private fun blend(base: Int, over: Int, amount: Float): Int = Color.rgb(
+        (Color.red(base) * amount + Color.red(over) * (1 - amount)).toInt(),
+        (Color.green(base) * amount + Color.green(over) * (1 - amount)).toInt(),
+        (Color.blue(base) * amount + Color.blue(over) * (1 - amount)).toInt()
+    )
+
+    /** Degradado de púrpura a azul sobre el negro espacial, con borde neón. */
+    private fun dcmGradientDrawable(
+        radiusDp: Int = 18,
+        orient: GradientDrawable.Orientation = GradientDrawable.Orientation.TL_BR
+    ): Drawable {
+        val p = palette()
+        return GradientDrawable(orient, intArrayOf(
+            blend(p.accent, p.background, 0.45f),
+            p.card,
+            blend(p.secondaryColor(), p.background, 0.35f)
+        )).apply {
+            cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(1), tinted(p.neonColor(), 55))
+        }
+    }
+
+    /** Panel DCM: gris carbón con degradado suave y borde violeta neón. */
+    private fun dcmCardDrawable(radiusDp: Int = 16): Drawable {
+        val p = palette()
+        return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF1C1B2E.toInt(), p.card)).apply {
+            cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(1), tinted(p.neonColor(), 34))
+        }
+    }
+
+    /** Botón DCM: relleno degradado púrpura→azul con halo neón, o contorno violeta. */
+    private fun dcmButtonDrawable(filled: Boolean): Drawable {
+        val p = palette()
+        return if (filled) {
+            GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(p.accent, p.secondaryColor())).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), tinted(p.neonColor(), 70))
+            }
+        } else {
+            GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(tinted(p.card, 90))
+                setStroke(dp(1), tinted(p.neonColor(), 60))
+            }
+        }
+    }
+
+    /** Halo neón real (sombras de contorno coloreadas) disponible desde API 28. */
+    private fun View.applyGlow(dpElevation: Int, color: Int) {
+        elevation = dp(dpElevation).toFloat()
+        outlineAmbientShadowColor = color
+        outlineSpotShadowColor = color
+    }
 
     private enum class ImageFitMode { CENTER_CROP, CONTAIN }
     private enum class AudioBrowserMode { MP3_KVAG, MP3_VAGP, AT9_IMPORT, KVAG_IMPORT, VAGP_IMPORT }
@@ -319,7 +386,7 @@ class MainActivity : Activity() {
     private fun preferences() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     private fun palette(): AppPalette {
-        val key = preferences().getString(KEY_PALETTE, "ocean") ?: "ocean"
+        val key = preferences().getString(KEY_PALETTE, "dcm") ?: "dcm"
         val base = palettes.firstOrNull { it.key == key } ?: palettes.first()
         val customAccent = preferences().getString(KEY_CUSTOM_ACCENT, null)
         val customBg = preferences().getString(KEY_CUSTOM_BG, null)
@@ -597,7 +664,7 @@ class MainActivity : Activity() {
         } else {
             currentPageKey = "permission"
             val page = basePage()
-            addTopBar(page, "PS4 Theme Studio", showSettingsButton = false)
+            addTopBar(page, "PS4 Theme Editor", showSettingsButton = false)
             page.addView(subtitle("Primero necesitamos preparar la carpeta de proyectos."), top(8))
             page.addView(infoCard(
                 "Permiso de almacenamiento",
@@ -640,7 +707,7 @@ class MainActivity : Activity() {
         val projects = findProjects(root)
         activeProject = null
         val page = basePage()
-        addTopBar(page, "PS4 Theme Studio")
+        addTopBar(page, "PS4 Theme Editor")
         page.addView(studioHero(), top(14))
         if (projects.isEmpty()) {
             page.addView(sectionTitle("COMIENZA AQUÍ"), top(22))
@@ -693,14 +760,15 @@ class MainActivity : Activity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = GradientDrawable(
+            background = if (isDcm()) dcmGradientDrawable(22) else GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(p.card, p.background)
             ).apply {
                 cornerRadius = dp(22).toFloat()
                 setStroke(dp(1), p.stroke)
             }
-            addView(label("CREADOR MÓVIL · TEMAS ESTÁTICOS", 10, p.accent, true))
+            if (isDcm()) applyGlow(10, tinted(p.neonColor(), 80))
+            addView(label(if (isDcm()) "DCM · FUTURISTIC DIGITAL IDENTITY" else "CREADOR MÓVIL · TEMAS ESTÁTICOS", 10, p.neonColor(), true))
             addView(label("Tu menú PS4,\ntu estilo.", 27, p.text, true).apply {
                 setLineSpacing(dp(1).toFloat(), 1f)
             }, top(6))
@@ -2902,7 +2970,7 @@ class MainActivity : Activity() {
     }
 
     private fun showPalettePicker() {
-        val currentKey = preferences().getString(KEY_PALETTE, "ocean") ?: "ocean"
+        val currentKey = preferences().getString(KEY_PALETTE, "dcm") ?: "dcm"
         val names = palettes.map { it.name }.toTypedArray()
         val selected = palettes.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
         dialogBuilder()
@@ -4577,7 +4645,7 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(9), dp(12), dp(10))
-            background = GradientDrawable().apply {
+            background = if (isDcm()) dcmCardDrawable(14) else GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
                 setColor(palette().card)
                 setStroke(dp(1), palette().stroke)
@@ -4637,7 +4705,17 @@ class MainActivity : Activity() {
     /** Layered root so a selected image stays behind a dim overlay and scrollable app content. */
     private fun wrap(view: View): FrameLayout {
         val p = palette()
-        val root = FrameLayout(this).apply { setBackgroundColor(p.background) }
+        val root = FrameLayout(this).apply {
+            background = if (isDcm()) {
+                GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+                    blend(p.accent, p.background, 0.18f),
+                    p.background,
+                    blend(p.secondaryColor(), p.background, 0.20f)
+                ))
+            } else {
+                GradientDrawable().apply { setColor(p.background) }
+            }
+        }
         val backgroundPath = preferences().getString(KEY_BACKGROUND_FILE, null)
         val backgroundFile = backgroundPath?.let { File(it) }
         if (backgroundFile != null && backgroundFile.isFile) {
@@ -4678,7 +4756,7 @@ class MainActivity : Activity() {
 
     private fun title(text: String) = label(text, 27, palette().text, true).apply { setPadding(0, dp(8), 0, dp(4)) }
     private fun subtitle(text: String) = label(text, 14, palette().muted)
-    private fun sectionTitle(text: String) = label(text, 12, palette().accent, true)
+    private fun sectionTitle(text: String) = label(text, 12, palette().neonColor(), true)
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean = false) = TextView(this).apply {
         this.text = tr(text)
@@ -4693,11 +4771,18 @@ class MainActivity : Activity() {
         this.text = tr(text)
         isAllCaps = false
         textSize = 15f
-        setTextColor(if (filled) Color.BLACK else palette().accent)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(14).toFloat()
-            setColor(if (filled) palette().accent else palette().card)
-            if (!filled) setStroke(dp(1), palette().stroke)
+        val p = palette()
+        if (isDcm()) {
+            setTextColor(p.text)
+            background = dcmButtonDrawable(filled)
+            if (filled) applyGlow(8, tinted(p.neonColor(), 85))
+        } else {
+            setTextColor(if (filled) Color.BLACK else p.accent)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(if (filled) p.accent else p.card)
+                if (!filled) setStroke(dp(1), p.stroke)
+            }
         }
         setPadding(dp(12), dp(9), dp(12), dp(9))
         setOnClickListener { onClick() }
@@ -4706,7 +4791,7 @@ class MainActivity : Activity() {
     private fun infoCard(heading: String, body: String) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(15), dp(12), dp(15), dp(12))
-        background = GradientDrawable().apply {
+        background = if (isDcm()) dcmCardDrawable() else GradientDrawable().apply {
             cornerRadius = dp(16).toFloat()
             setColor(palette().card)
             setStroke(dp(1), palette().stroke)
@@ -4791,7 +4876,7 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply {
+            background = if (isDcm()) dcmCardDrawable(14) else GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
                 setColor(palette().card)
                 setStroke(dp(1), palette().stroke)
@@ -4838,7 +4923,7 @@ class MainActivity : Activity() {
 
     private fun showError() {
         val page = basePage()
-        addTopBar(page, "PS4 Theme Studio", showSettingsButton = false)
+        addTopBar(page, "PS4 Theme Editor", showSettingsButton = false)
         page.addView(title("No se pudo completar la operación"), top(14))
         page.addView(infoCard(
             "Aviso",

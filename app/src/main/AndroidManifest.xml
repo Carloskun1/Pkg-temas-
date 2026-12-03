@@ -6,7 +6,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="PS4 Theme Studio"
+        android:label="PS4 Theme Editor"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#080916</color>
+    <color name="ic_launcher_background">#090A12</color>
+    <color name="dcm_background">#090A12</color>
+    <color name="dcm_surface">#171725</color>
+    <color name="dcm_accent">#7C3AED</color>
+    <color name="dcm_neon">#A855F7</color>
+    <color name="dcm_secondary">#2563EB</color>
+    <color name="dcm_text">#F4F4F5</color>
 </resources>

@@ -1,4 +1,4 @@
-# PS4 Theme Studio Mobile 1.00
+# PS4 Theme Editor 1.02
 
 **Crea temas estáticos para PlayStation 4 directamente desde Android y genera el archivo PKG en el propio dispositivo.** No requiere un PC para el flujo de creación previsto.
 **English documentation:** [README_EN.md](README_EN.md) · [Build instructions (English)](BUILDING_EN.md)
